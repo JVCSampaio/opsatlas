@@ -1,11 +1,15 @@
-"""Run the checked-in retrieval set against the local extractive API.
+"""Run a checked-in question set against the local extractive API, end to end.
 
-Uses the demo runbooks, SQLite and lexical search. Does not call an LLM.
+Uses the demo line POPs, SQLite and lexical search. Does not call an LLM.
+
+    uv run python scripts/eval_retrieval.py                     # evals/retrieval.json
+    uv run python scripts/eval_retrieval.py evals/holdout.json  # never used for tuning
 """
 
 import json
 import platform
 import statistics
+import sys
 import tempfile
 from pathlib import Path
 
@@ -42,22 +46,42 @@ def run_set(data: dict | None = None) -> dict:
             overview = client.get("/api/overview").json()
             rows = []
             for case in data["cases"]:
-                response = client.post("/api/ask", json={"question": case["question"]})
+                response = client.post(
+                    "/api/ask",
+                    json={"question": case["question"], "station": case.get("station", "")},
+                )
                 response.raise_for_status()
                 payload = response.json()
                 citations = payload["citations"]
                 obtained = citations[0]["source"] if citations else None
-                expected = case["expected_source"]
-                if expected is None:
-                    passed = payload["abstained"] is True and obtained is None
+                card = (payload["emergency"] or {}).get("id")
+                expected_card = case.get("expected_emergency")
+                if "expected_source" not in case:
+                    # Emergency case: the card is what the operator acts on.
+                    passed = card == expected_card
+                elif case["expected_source"] is None:
+                    passed = payload["abstained"] is True and obtained is None and card is None
                 else:
-                    passed = obtained == expected and payload["abstained"] is False
+                    passed = (
+                        obtained == case["expected_source"]
+                        and payload["abstained"] is False
+                        and card == expected_card
+                    )
                 rows.append(
                     {
                         "id": case["id"],
                         "question": case["question"],
-                        "expected_source": expected,
+                        "kind": (
+                            "emergency"
+                            if "expected_source" not in case
+                            else "abstention"
+                            if case["expected_source"] is None
+                            else "source"
+                        ),
+                        "expected_source": case.get("expected_source"),
                         "obtained_source": obtained,
+                        "expected_emergency": expected_card,
+                        "obtained_emergency": card,
                         "abstained": payload["abstained"],
                         "passed": passed,
                         "latency_ms": payload["latency_ms"],
@@ -65,8 +89,9 @@ def run_set(data: dict | None = None) -> dict:
                     }
                 )
     latencies = [row["latency_ms"] for row in rows]
-    with_source = [row for row in rows if row["expected_source"] is not None]
-    abstentions = [row for row in rows if row["expected_source"] is None]
+    with_source = [row for row in rows if row["kind"] == "source"]
+    abstentions = [row for row in rows if row["kind"] == "abstention"]
+    emergencies = [row for row in rows if row["kind"] == "emergency"]
     return {
         "set": data["name"],
         "python": platform.python_version(),
@@ -79,6 +104,8 @@ def run_set(data: dict | None = None) -> dict:
         "source_hits": sum(row["passed"] for row in with_source),
         "abstention_cases": len(abstentions),
         "abstention_hits": sum(row["passed"] for row in abstentions),
+        "emergency_cases": len(emergencies),
+        "emergency_hits": sum(row["passed"] for row in emergencies),
         "passed": sum(row["passed"] for row in rows),
         "latency_ms": {
             "min": min(latencies),
@@ -104,13 +131,22 @@ def render(report: dict) -> str:
         f"modo de busca: {report['embedding_mode']}",
         f"ingestao: {report['ingestion_mode']}",
         "",
-        f"{'id':<4} {'resultado':<10} {'ms':>8}  {'esperada':<32} obtida",
+        f"{'id':<22} {'resultado':<9} {'ms':>7}  {'esperado':<24} obtido",
     ]
     for row in report["cases"]:
         result = "PASSOU" if row["passed"] else "FALHOU"
+        if row["kind"] == "emergency":
+            expected, obtained = (
+                f"cartao {row['expected_emergency']}",
+                f"cartao {row['obtained_emergency'] or '(nenhum)'}",
+            )
+        else:
+            expected, obtained = (
+                _source(row["expected_source"]),
+                _source(row["obtained_source"]),
+            )
         lines.append(
-            f"{row['id']:<4} {result:<10} {row['latency_ms']:>8.2f}  "
-            f"{_source(row['expected_source']):<32} {_source(row['obtained_source'])}"
+            f"{row['id']:<22} {result:<9} {row['latency_ms']:>7.2f}  {expected:<24} {obtained}"
         )
     latency = report["latency_ms"]
     lines.extend(
@@ -118,6 +154,7 @@ def render(report: dict) -> str:
             "",
             f"acerto da fonte no primeiro trecho: {report['source_hits']}/{report['with_expected_source']}",
             f"abstencao correta: {report['abstention_hits']}/{report['abstention_cases']}",
+            f"cartao de emergencia certo: {report['emergency_hits']}/{report['emergency_cases']}",
             f"aprovados: {report['passed']}/{report['total']}",
             (
                 "latencia ms (campo latency_ms): "
@@ -130,7 +167,7 @@ def render(report: dict) -> str:
 
 
 def main() -> None:
-    report = run_set()
+    report = run_set(load_set(Path(sys.argv[1])) if len(sys.argv) > 1 else None)
     print(render(report))
     print()
     print(json.dumps({key: value for key, value in report.items() if key != "cases"}, indent=2))

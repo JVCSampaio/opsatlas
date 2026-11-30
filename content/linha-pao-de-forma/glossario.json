@@ -1,0 +1,26 @@
+{
+  "aviso": "Como a linha fala e como o POP escreve. Cada termo da esquerda também encontra os termos da direita. O líder ou a Qualidade mantém esta lista.",
+  "termos": {
+    "estufa": ["câmara", "fermentação"],
+    "peça": ["porção"],
+    "pedaço": ["porção"],
+    "graus": ["temperatura"],
+    "carrinho": ["grade"],
+    "rack": ["grade"],
+    "serra": ["lâmina"],
+    "faca": ["lâmina"],
+    "impressora": ["codificador"],
+    "impressão": ["codificador"],
+    "impresso": ["codificador"],
+    "ihm": ["painel"],
+    "tela": ["painel"],
+    "coifa": ["exaustor"],
+    "ventoinha": ["ventilador"],
+    "loto": ["bloqueio", "cadeado"],
+    "lavagem": ["limpeza", "higienização"],
+    "sanitização": ["higienização", "sanitizante"],
+    "transportador": ["esteira"],
+    "trava": ["travou", "parada"],
+    "peso": ["balança"]
+  }
+}

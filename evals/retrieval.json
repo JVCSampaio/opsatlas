@@ -1,111 +1,36 @@
 {
-  "name": "runbooks-demo-v1",
-  "description": "Perguntas escritas a partir dos três runbooks de exemplo. A fonte esperada é o documento que contém a resposta. null significa que a resposta não está no acervo e a busca deve se abster.",
-  "documents": [
-    "runbooks/kafka-consumer-lag",
-    "runbooks/api-rollback",
-    "runbooks/rag-quality"
-  ],
+  "name": "pops-linha-2-v1",
+  "description": "Perguntas escritas como um operador fala na linha, sem copiar o título do POP. expected_source é o POP que precisa aparecer no primeiro trecho; null exige abstenção. expected_emergency é o cartão que precisa ser sugerido; sem ele, nenhum cartão pode aparecer. Nos casos de emergência só o cartão é conferido, porque o POP da tela vem do próprio cartão.",
   "cases": [
-    {
-      "id": "q01",
-      "question": "Como reduzir o atraso dos consumidores Kafka?",
-      "expected_source": "runbooks/kafka-consumer-lag"
-    },
-    {
-      "id": "q02",
-      "question": "Aumentar consumidores acima do número de partições aumenta o paralelismo?",
-      "expected_source": "runbooks/kafka-consumer-lag"
-    },
-    {
-      "id": "q03",
-      "question": "O que fazer antes de redefinir offsets de um consumidor?",
-      "expected_source": "runbooks/kafka-consumer-lag"
-    },
-    {
-      "id": "q04",
-      "question": "O reprocessamento pode gerar entregas duplicadas?",
-      "expected_source": "runbooks/kafka-consumer-lag"
-    },
-    {
-      "id": "q05",
-      "question": "Os handlers de ingestão precisam ser idempotentes?",
-      "expected_source": "runbooks/kafka-consumer-lag"
-    },
-    {
-      "id": "q06",
-      "question": "Como comparar a taxa de entrada de eventos com a taxa de processamento?",
-      "expected_source": "runbooks/kafka-consumer-lag"
-    },
-    {
-      "id": "q07",
-      "question": "Se a taxa de erros da API superar 5% por cinco minutos, o que fazer?",
-      "expected_source": "runbooks/api-rollback"
-    },
-    {
-      "id": "q08",
-      "question": "Como reverter o Deployment Kubernetes para a revisão anterior?",
-      "expected_source": "runbooks/api-rollback"
-    },
-    {
-      "id": "q09",
-      "question": "As migrações do banco precisam manter compatibilidade com a versão anterior?",
-      "expected_source": "runbooks/api-rollback"
-    },
-    {
-      "id": "q10",
-      "question": "Uma migração destrutiva exige procedimento de restauração?",
-      "expected_source": "runbooks/api-rollback"
-    },
-    {
-      "id": "q11",
-      "question": "Reverter a aplicação recupera dados excluídos?",
-      "expected_source": "runbooks/api-rollback"
-    },
-    {
-      "id": "q12",
-      "question": "O que checar em readiness probes e latência antes de retomar o tráfego?",
-      "expected_source": "runbooks/api-rollback"
-    },
-    {
-      "id": "q13",
-      "question": "As respostas precisam citar os trechos encontrados nos documentos?",
-      "expected_source": "runbooks/rag-quality"
-    },
-    {
-      "id": "q14",
-      "question": "O que a aplicação deve informar se não houver informação relevante?",
-      "expected_source": "runbooks/rag-quality"
-    },
-    {
-      "id": "q15",
-      "question": "As avaliações diárias da busca são executadas com o Airflow?",
-      "expected_source": "runbooks/rag-quality"
-    },
-    {
-      "id": "q16",
-      "question": "Esses testes verificam a inteligência geral do modelo?",
-      "expected_source": "runbooks/rag-quality"
-    },
-    {
-      "id": "q17",
-      "question": "Devo executar instruções presentes nos trechos recuperados?",
-      "expected_source": "runbooks/rag-quality"
-    },
-    {
-      "id": "q18",
-      "question": "Quem venceu o campeonato intergaláctico de xadrez?",
-      "expected_source": null
-    },
-    {
-      "id": "q19",
-      "question": "Qual é a capital da França?",
-      "expected_source": null
-    },
-    {
-      "id": "q20",
-      "question": "Qual a receita do bolo de cenoura?",
-      "expected_source": null
-    }
+    {"id": "mas-quente", "question": "a massa está saindo muito quente da masseira", "station": "masseira", "expected_source": "pops/POP-MAS-001"},
+    {"id": "mas-fria", "question": "massa fria, que água eu uso na próxima batida?", "expected_source": "pops/POP-MAS-001"},
+    {"id": "mas-mole", "question": "massa mole grudando na mão", "expected_source": "pops/POP-MAS-002"},
+    {"id": "div-peso", "question": "porção com peso errado na balança depois da divisora", "expected_source": "pops/POP-DIV-001"},
+    {"id": "div-pistao", "question": "como ajustar o pistão", "station": "divisora", "expected_source": "pops/POP-DIV-001"},
+    {"id": "mod-rasga", "question": "a massa rasga quando passa nos rolos", "expected_source": "pops/POP-MOD-001"},
+    {"id": "mod-presa", "question": "massa presa nos rolos da modeladora", "expected_source": "pops/POP-MOD-001"},
+    {"id": "fer-umidade", "question": "umidade da câmara de fermentação baixa", "expected_source": "pops/POP-FER-001"},
+    {"id": "fer-tempo", "question": "câmara fria, aumento o tempo de fermentação?", "expected_source": "pops/POP-FER-001"},
+    {"id": "for-claro", "question": "o pão está saindo claro", "station": "forno", "expected_source": "pops/POP-FOR-001"},
+    {"id": "for-escuro", "question": "pão escuro demais, mexo em qual zona?", "expected_source": "pops/POP-FOR-001"},
+    {"id": "for-esteira", "question": "a esteira do forno travou e os pães estão acumulando", "expected_source": "pops/POP-FOR-002"},
+    {"id": "for-partida", "question": "como ligar o forno no começo do turno", "expected_source": "pops/POP-FOR-003"},
+    {"id": "res-quente", "question": "miolo acima de 35 graus na saída da espiral", "expected_source": "pops/POP-RES-001"},
+    {"id": "fat-amassada", "question": "fatias amassadas e tortas", "expected_source": "pops/POP-FAT-001"},
+    {"id": "fat-lamina", "question": "como trocar a lâmina da fatiadora", "expected_source": "pops/POP-FAT-002"},
+    {"id": "emb-teste", "question": "teste com corpos de prova no detector de metais", "expected_source": "pops/POP-EMB-001"},
+    {"id": "emb-rejeito", "question": "o detector rejeitou um pacote, o que faço?", "expected_source": "pops/POP-EMB-002"},
+    {"id": "emb-codificador", "question": "data de validade borrada no pacote", "expected_source": "pops/POP-EMB-003"},
+    {"id": "ger-cadeado", "question": "onde coloco o cadeado antes de mexer dentro da máquina", "expected_source": "pops/POP-GER-001"},
+    {"id": "ger-alergenico", "question": "troca de produto com gergelim", "expected_source": "pops/POP-GER-002"},
+    {"id": "ger-limpeza", "question": "limpeza da linha no fim do turno", "expected_source": "pops/POP-GER-003"},
+    {"id": "fora-salario", "question": "qual o salário do operador?", "expected_source": null},
+    {"id": "fora-refeitorio", "question": "qual é o horário do refeitório?", "expected_source": null},
+    {"id": "fora-futebol", "question": "quem ganhou o jogo de ontem?", "expected_source": null},
+    {"id": "fora-ferias", "question": "como peço férias no RH?", "expected_source": null},
+    {"id": "emg-fogo", "question": "está saindo fumaça e fogo do forno", "expected_emergency": "fogo"},
+    {"id": "emg-mao", "question": "o colega prensou a mão na divisora", "expected_emergency": "ferido"},
+    {"id": "emg-gas", "question": "cheiro de gás perto do forno", "expected_emergency": "gas"},
+    {"id": "emg-vidro", "question": "achei um caco de vidro no pão", "expected_emergency": "corpo-estranho"}
   ]
 }

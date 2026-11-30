@@ -31,7 +31,7 @@ class ProviderResponse(BaseModel):
 
 def answer(question: str, sources: list[dict], settings) -> dict:
     empty = {
-        "answer": "Não encontrei informação sobre essa pergunta nos documentos cadastrados.",
+        "answer": "Não encontrei essa resposta nos procedimentos cadastrados.",
         "citations": [],
         "abstained": True,
         "mode": settings.llm_mode,

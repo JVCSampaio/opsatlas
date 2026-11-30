@@ -1,0 +1,221 @@
+{
+  "aviso": "Cartões de exemplo. Antes de usar numa fábrica, a Segurança do Trabalho e a brigada da unidade precisam revisar e aprovar cada um, com os ramais reais.",
+  "cartoes": [
+    {
+      "id": "fogo",
+      "titulo": "Fogo ou fumaça",
+      "gatilhos": [
+        "fogo",
+        "incendio",
+        "fumaca",
+        "chamas",
+        "labareda",
+        "pegando fogo"
+      ],
+      "passos": [
+        "Aperte a parada de emergência da máquina, se der para alcançar sem se expor.",
+        "Acione o alarme de incêndio mais próximo.",
+        "Avise a brigada pelo ramal.",
+        "Não abra as portas do forno: o ar alimenta o fogo.",
+        "Se a fumaça aumentar, saia pela rota de fuga e vá ao ponto de encontro."
+      ],
+      "nao_faca": [
+        "Jogar água em painel elétrico ou em gordura quente.",
+        "Voltar para buscar objetos."
+      ],
+      "chamar": [
+        {
+          "quem": "Brigada de emergência",
+          "ramal": "2000"
+        },
+        {
+          "quem": "Líder do turno",
+          "ramal": "2102"
+        }
+      ],
+      "pop": "POP-FOR-002"
+    },
+    {
+      "id": "ferido",
+      "titulo": "Pessoa ferida ou presa",
+      "gatilhos": [
+        "ferido",
+        "ferida",
+        "ferimento",
+        "sangue",
+        "sangrando",
+        "cortou",
+        "cortei",
+        "prensou",
+        "prensada",
+        "prensado",
+        "pessoa presa",
+        "mao presa",
+        "dedo preso",
+        "braco preso",
+        "machucou",
+        "machucado",
+        "desmaiou",
+        "acidente",
+        "queimadura",
+        "se queimou"
+      ],
+      "passos": [
+        "Aperte a parada de emergência da máquina.",
+        "Chame o ambulatório e a brigada pelo ramal.",
+        "Não puxe a pessoa presa na máquina: espere a brigada liberar o mecanismo.",
+        "Não mova a pessoa ferida, a não ser que ficar no local seja um risco maior.",
+        "Isole a área e afaste quem não está ajudando."
+      ],
+      "nao_faca": [
+        "Religar a máquina para soltar alguém.",
+        "Dar água ou remédio para a pessoa."
+      ],
+      "chamar": [
+        {
+          "quem": "Ambulatório",
+          "ramal": "2010"
+        },
+        {
+          "quem": "Brigada de emergência",
+          "ramal": "2000"
+        }
+      ],
+      "pop": "POP-GER-001"
+    },
+    {
+      "id": "gas",
+      "titulo": "Cheiro de gás",
+      "gatilhos": [
+        "gas",
+        "cheiro de gas",
+        "vazamento de gas",
+        "glp"
+      ],
+      "passos": [
+        "Não ligue nem desligue interruptores e não use o celular perto do local.",
+        "Afaste-se e afaste as pessoas da área do forno.",
+        "Avise a brigada pelo ramal, de um ponto longe do cheiro.",
+        "Feche a válvula geral de gás só se você for treinado para isso.",
+        "Espere a liberação da brigada antes de voltar."
+      ],
+      "nao_faca": [
+        "Tentar religar os queimadores.",
+        "Procurar o vazamento com fogo ou isqueiro."
+      ],
+      "chamar": [
+        {
+          "quem": "Brigada de emergência",
+          "ramal": "2000"
+        },
+        {
+          "quem": "Manutenção",
+          "ramal": "2300"
+        }
+      ],
+      "pop": "POP-FOR-003"
+    },
+    {
+      "id": "choque",
+      "titulo": "Choque elétrico ou faísca",
+      "gatilhos": [
+        "choque",
+        "choque eletrico",
+        "levou choque",
+        "faisca",
+        "faiscando",
+        "curto circuito"
+      ],
+      "passos": [
+        "Não toque na pessoa enquanto ela estiver em contato com a máquina.",
+        "Desligue a energia pela parada de emergência ou pelo disjuntor do painel, se souber qual é.",
+        "Chame a brigada e o ambulatório.",
+        "Isole a área até a manutenção elétrica liberar."
+      ],
+      "nao_faca": [
+        "Puxar a pessoa com a mão.",
+        "Abrir o painel elétrico."
+      ],
+      "chamar": [
+        {
+          "quem": "Brigada de emergência",
+          "ramal": "2000"
+        },
+        {
+          "quem": "Manutenção elétrica",
+          "ramal": "2310"
+        }
+      ],
+      "pop": "POP-GER-001"
+    },
+    {
+      "id": "corpo-estranho",
+      "titulo": "Corpo estranho no produto",
+      "gatilhos": [
+        "corpo estranho",
+        "vidro",
+        "caco",
+        "parafuso",
+        "metal no pao",
+        "plastico no pao",
+        "pedaco de metal"
+      ],
+      "passos": [
+        "Pare a linha no ponto onde o objeto foi achado.",
+        "Separe o produto desde a última verificação boa e identifique como bloqueado.",
+        "Guarde o objeto encontrado num saco, sem limpar.",
+        "Chame a Qualidade e o líder do turno.",
+        "Só volte a produzir com a liberação da Qualidade."
+      ],
+      "nao_faca": [
+        "Descartar o objeto ou o produto antes da Qualidade ver.",
+        "Reprocessar o produto separado."
+      ],
+      "chamar": [
+        {
+          "quem": "Qualidade",
+          "ramal": "2200"
+        },
+        {
+          "quem": "Líder do turno",
+          "ramal": "2102"
+        }
+      ],
+      "pop": "POP-EMB-002"
+    },
+    {
+      "id": "energia",
+      "titulo": "Queda de energia",
+      "gatilhos": [
+        "queda de energia",
+        "faltou luz",
+        "faltou energia",
+        "apagao",
+        "energia caiu",
+        "sem energia"
+      ],
+      "passos": [
+        "Fique no seu posto e não coloque a mão dentro das máquinas.",
+        "Coloque as chaves das máquinas na posição desligada.",
+        "Avise o líder do turno.",
+        "Quando a energia voltar, só religue com a ordem do líder, na sequência do POP de partida.",
+        "Separe o pão que estava dentro do forno: a Qualidade decide o destino."
+      ],
+      "nao_faca": [
+        "Religar máquinas por conta própria.",
+        "Abrir proteções enquanto estiver sem energia."
+      ],
+      "chamar": [
+        {
+          "quem": "Líder do turno",
+          "ramal": "2102"
+        },
+        {
+          "quem": "Manutenção elétrica",
+          "ramal": "2310"
+        }
+      ],
+      "pop": "POP-FOR-003"
+    }
+  ]
+}

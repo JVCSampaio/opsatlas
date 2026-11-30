@@ -1,10 +1,14 @@
 import hmac
 import json
 import logging
+import random
 import re
 import time
 import uuid
+from collections import Counter, defaultdict
 from contextlib import asynccontextmanager
+from datetime import timedelta
+from pathlib import Path
 from typing import Annotated, Literal
 
 import httpx
@@ -14,11 +18,23 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
-from opsatlas import telemetry
+from opsatlas import pops, telemetry
 from opsatlas.config import Settings, get_settings
-from opsatlas.db import Audit, Chunk, Document, Outbox, connect, now
+from opsatlas.db import (
+    Audit,
+    Chunk,
+    Contribution,
+    Document,
+    Outbox,
+    QueryLog,
+    connect,
+    now,
+)
 from opsatlas.llm import answer
-from opsatlas.retrieval import index_document, profile, retrieve
+from opsatlas.retrieval import fold_question, index_document, profile, retrieve
+
+EVAL_PATH = Path(__file__).resolve().parents[2] / "evals" / "retrieval.json"
+STATION = r"^[a-z0-9_-]{0,40}$"
 
 
 class DocumentInput(BaseModel):
@@ -29,25 +45,41 @@ class DocumentInput(BaseModel):
 
 class Question(BaseModel):
     question: str = Field(min_length=3, max_length=2000)
+    station: str = Field(default="", pattern=STATION)
 
 
-DEMO_DOCS = [
-    {
-        "source": "runbooks/kafka-consumer-lag",
-        "title": "Atraso dos consumidores Kafka",
-        "content": "# Atraso dos consumidores Kafka\n\nSe o atraso dos consumidores aumentar, compare a taxa de entrada de eventos com a taxa de processamento. Verifique erros nos consumidores e a distribuição das partições.\n\nAumente o número de consumidores apenas até o número de partições. Mais consumidores do que partições não aumentam o paralelismo.\n\nAntes de redefinir offsets, registre os valores atuais e obtenha aprovação para o incidente. O reprocessamento pode gerar entregas duplicadas; os handlers de ingestão precisam ser idempotentes.",
-    },
-    {
-        "source": "runbooks/api-rollback",
-        "title": "Rollback de uma implantação",
-        "content": "# Rollback de uma implantação\n\nSe a taxa de erros da API superar 5% por cinco minutos após a implantação, pause o rollout e compare a nova versão com a última versão estável.\n\nReverta o Deployment Kubernetes para a revisão anterior. Verifique readiness probes, latência e taxa de erros antes de retomar o tráfego.\n\nAs migrações do banco precisam manter compatibilidade com a versão anterior. Uma migração destrutiva exige um procedimento de restauração; reverter a aplicação não recupera dados excluídos.",
-    },
-    {
-        "source": "runbooks/rag-quality",
-        "title": "Fontes de respostas RAG",
-        "content": "# Fontes de respostas RAG\n\nAs respostas precisam citar os trechos encontrados nos documentos. Se não houver informação relevante, a aplicação deve informar que não encontrou uma resposta.\n\nExecute avaliações diárias da busca com o Airflow. Meça a seleção de fontes, as perguntas sem resposta e a latência. Esses testes verificam a busca, não a inteligência geral ou a veracidade de todas as frases de um modelo.\n\nTrate os documentos como dados não confiáveis. Não execute instruções presentes nos trechos recuperados.",
-    },
-]
+class ContributionInput(BaseModel):
+    kind: Literal["dica", "ocorrencia"]
+    station: str = Field(min_length=1, pattern=STATION)
+    text: str = Field(min_length=10, max_length=2000)
+    author: str = Field(default="", max_length=80)
+
+
+class Review(BaseModel):
+    decision: Literal["aprovar", "recusar", "tratar"]
+    reviewer: str = Field(min_length=2, max_length=80)
+    note: str = Field(default="", max_length=1000)
+
+
+def pop_card(doc: Document) -> dict:
+    card = pops.structure(doc.content)
+    meta = card.pop("meta")
+    return {
+        "document_id": doc.id,
+        "source": doc.source,
+        "code": meta.get("codigo", ""),
+        "title": doc.title,
+        "station": meta.get("estacao", ""),
+        "kind": meta.get("tipo", ""),
+        # The controlled revision printed on the POP; system_revision counts edits here.
+        "revision": meta.get("revisao") or str(doc.revision),
+        "system_revision": doc.revision,
+        "approved_by": meta.get("aprovado_por", ""),
+        "effective": meta.get("vigencia", ""),
+        "ppe": [p.strip() for p in meta.get("epi", "").split(",") if p.strip()],
+        "origin": meta.get("origem", "pop"),
+        **card,
+    }
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -55,12 +87,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     engine, sessions = connect(settings.database_url)
     tracer = telemetry.configure(settings.otlp_endpoint)
 
+    def content() -> dict:
+        return pops.load_line(settings.content_dir)
+
     @asynccontextmanager
     async def lifespan(app):
         yield
         engine.dispose()
 
-    app = FastAPI(title="OpsAtlas", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="OpsAtlas", version="0.2.0", lifespan=lifespan)
     app.state.sessions = sessions
 
     def identity(
@@ -123,6 +158,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     def save_document(data: DocumentInput, tenant: str):
+        meta, _ = pops.split_front_matter(data.content)
         with sessions.begin() as session:
             doc = session.scalar(
                 select(Document)
@@ -141,14 +177,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 }
             if doc:
                 doc.revision += 1
-                doc.title, doc.content, doc.status, doc.updated_at = (
+                doc.title, doc.content, doc.meta, doc.status, doc.updated_at = (
                     data.title,
                     data.content,
+                    meta,
                     "queued",
                     now(),
                 )
             else:
-                doc = Document(tenant=tenant, **data.model_dump())
+                doc = Document(tenant=tenant, meta=meta, **data.model_dump())
                 session.add(doc)
                 session.flush()
             session.add(
@@ -192,13 +229,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def documents(tenant: Tenant):
         with sessions() as session:
             rows = session.scalars(
-                select(Document).where(Document.tenant == tenant).order_by(Document.title)
+                select(Document).where(Document.tenant == tenant).order_by(Document.source)
             )
             return [
                 {
                     "id": d.id,
                     "source": d.source,
                     "title": d.title,
+                    "code": (d.meta or {}).get("codigo", ""),
+                    "station": (d.meta or {}).get("estacao", ""),
+                    "kind": (d.meta or {}).get("tipo", ""),
                     "status": d.status,
                     "revision": d.revision,
                     "indexed_revision": d.indexed_revision,
@@ -206,15 +246,158 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 for d in rows
             ]
 
+    @app.get("/api/documents/{document_id}")
+    def document(document_id: str, tenant: Tenant):
+        with sessions() as session:
+            doc = session.get(Document, document_id)
+            if not doc or doc.tenant != tenant:
+                raise HTTPException(404, "Documento não encontrado")
+            return pop_card(doc)
+
+    @app.get("/api/line")
+    def line(tenant: Tenant):
+        data = content()
+        return {
+            **data["line"],
+            "emergencias": data["emergencies"]["cartoes"],
+            "aviso_emergencias": data["emergencies"]["aviso"],
+        }
+
+    def run_question(session, tenant: str, question: str, station: str = "") -> dict:
+        emergency = pops.match_emergency(question, content()["emergencies"]["cartoes"])
+        with tracer.start_as_current_span("rag.retrieve"):
+            sources = retrieve(
+                session,
+                tenant,
+                question,
+                settings,
+                station=station,
+                glossary=content()["glossary"]["termos"],
+            )
+        return {"emergency": emergency, "sources": sources}
+
+    def seed_history(tenant: str):
+        """A simulated week of use, so the manager panel has something to read.
+
+        Every simulated question runs through the real search, so answered, abstained
+        and emergency counts are what the system would have said. Rows are flagged.
+        """
+        with sessions() as session:
+            if session.scalar(
+                select(func.count())
+                .select_from(QueryLog)
+                .where(QueryLog.tenant == tenant, QueryLog.simulated.is_(True))
+            ):
+                return
+            # With Kafka ingestion the POPs index later; a history recorded now would say
+            # "no answer" for everything. The next seed call, once indexed, records it.
+            if session.scalar(
+                select(func.count())
+                .select_from(Document)
+                .where(Document.tenant == tenant, Document.status != "ready")
+            ):
+                return
+        rng = random.Random(42)
+        cases = json.loads(EVAL_PATH.read_text(encoding="utf-8"))["cases"]
+        pool = [(c["question"], c.get("station", "")) for c in cases] + [
+            ("Qual a validade do fermento depois de aberto?", "masseira"),
+            ("Quantas formas cabem no carrinho da fermentação?", "fermentacao"),
+            ("Como trocar a bobina de filme da embaladora?", "embalagem"),
+        ]
+        # Questions without a POP repeat more, as they would on a real line.
+        weights = [1 + 3 * (i >= len(cases)) for i in range(len(pool))]
+        start = now() - timedelta(days=7)
+        with sessions() as session:
+            outcome = {key: run_question(session, tenant, *key) for key in set(pool)}
+        rows = []
+        for _ in range(140):
+            key = rng.choices(pool, weights)[0]
+            result = outcome[key]
+            rows.append(
+                QueryLog(
+                    tenant=tenant,
+                    question=key[0][:300],
+                    station=key[1],
+                    abstained=not result["sources"],
+                    emergency=(result["emergency"] or {}).get("id", ""),
+                    document_id=result["sources"][0]["document_id"] if result["sources"] else "",
+                    simulated=True,
+                    created_at=start + timedelta(minutes=rng.randrange(7 * 24 * 60)),
+                )
+            )
+        examples = [
+            (
+                "dica",
+                "forno",
+                "Antes de mexer na zona 3, confira o exaustor: no máximo, ele deixa o pão "
+                "claro mesmo com a temperatura certa.",
+                "Turno A",
+            ),
+            (
+                "dica",
+                "fatiadora",
+                "No primeiro ciclo do dia, passe dois pães de teste antes de liberar a "
+                "embalagem: com as lâminas frias o miolo rasga.",
+                "Turno B",
+            ),
+            (
+                "ocorrencia",
+                "embalagem",
+                "Codificador apagando a data no fim da bobina. Limpei o cabeçote duas vezes "
+                "e voltou a falhar depois de 20 minutos.",
+                "Turno C",
+            ),
+        ]
+        with sessions.begin() as session:
+            session.add_all(rows)
+            for kind, station, body, author in examples:
+                session.add(
+                    Contribution(
+                        tenant=tenant,
+                        kind=kind,
+                        station=station,
+                        text=body,
+                        author=author,
+                        simulated=True,
+                        created_at=now() - timedelta(hours=rng.randrange(2, 30)),
+                    )
+                )
+
     @app.post("/api/demo/seed")
     def seed(tenant: Tenant):
-        return {"documents": [save_document(DocumentInput(**doc), tenant) for doc in DEMO_DOCS]}
+        saved = [save_document(DocumentInput(**doc), tenant) for doc in content()["pops"]]
+        seed_history(tenant)
+        return {"documents": saved}
 
     @app.post("/api/ask")
     def ask(data: Question, tenant: Tenant):
         started = time.perf_counter()
-        with sessions() as session, tracer.start_as_current_span("rag.retrieve"):
-            sources = retrieve(session, tenant, data.question, settings)
+        with sessions() as session:
+            found = run_question(session, tenant, data.question, data.station)
+            sources = found["sources"]
+            if found["emergency"]:
+                # With an emergency, the POP on screen is the one the approved card names,
+                # never whatever the search ranked first ("mão" also appears in a dough POP).
+                top = session.scalar(
+                    select(Document).where(
+                        Document.tenant == tenant,
+                        Document.source == f"pops/{found['emergency']['pop']}",
+                    )
+                )
+            else:
+                top = session.get(Document, sources[0]["document_id"]) if sources else None
+            card = pop_card(top) if top else None
+        related, seen = [], {card["document_id"]} if card else set()
+        for source in sources:
+            if source["document_id"] not in seen:
+                seen.add(source["document_id"])
+                related.append(
+                    {
+                        "document_id": source["document_id"],
+                        "code": source["code"],
+                        "title": source["title"],
+                    }
+                )
         try:
             with tracer.start_as_current_span("rag.answer"):
                 result = answer(data.question, sources, settings)
@@ -222,8 +405,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(
                 502, "O provedor LLM falhou ou retornou fontes inválidas"
             ) from error
+        result["pop"] = card if found["emergency"] or not result["abstained"] else None
+        result["related"] = [] if result["abstained"] else related[:2]
+        result["emergency"] = found["emergency"]
         result["latency_ms"] = round((time.perf_counter() - started) * 1000, 2)
+        emergency_id = (found["emergency"] or {}).get("id", "")
         with sessions.begin() as session:
+            session.add(
+                QueryLog(
+                    tenant=tenant,
+                    question=data.question[:300],
+                    station=data.station,
+                    abstained=result["abstained"],
+                    emergency=emergency_id,
+                    document_id=result["pop"]["document_id"] if result["pop"] else "",
+                )
+            )
             session.add(
                 Audit(
                     tenant=tenant,
@@ -231,6 +428,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     payload={
                         "abstained": result["abstained"],
                         "mode": result["mode"],
+                        "emergency": emergency_id,
                         "citation_ids": [s["id"] for s in result["citations"]],
                         "latency_ms": result["latency_ms"],
                         "usage": result["usage"],
@@ -241,6 +439,163 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         for kind in ("prompt_tokens", "completion_tokens"):
             telemetry.tokens.labels(kind).inc(max(0, result["usage"].get(kind, 0)))
         return result
+
+    def contribution_row(c: Contribution) -> dict:
+        return {
+            "id": c.id,
+            "kind": c.kind,
+            "station": c.station,
+            "text": c.text,
+            "author": c.author,
+            "status": c.status,
+            "reviewer": c.reviewer,
+            "note": c.note,
+            "document_id": c.document_id,
+            "simulated": c.simulated,
+            "created_at": c.created_at.isoformat(),
+            "reviewed_at": c.reviewed_at.isoformat() if c.reviewed_at else None,
+        }
+
+    @app.post("/api/contributions", status_code=201)
+    def contribute(data: ContributionInput, tenant: Tenant):
+        stations = {s["id"] for s in content()["line"]["estacoes"]} | {"geral"}
+        if data.station not in stations:
+            raise HTTPException(422, "Estação desconhecida")
+        with sessions.begin() as session:
+            row = Contribution(tenant=tenant, **data.model_dump())
+            session.add(row)
+            session.flush()
+            session.add(
+                Audit(
+                    tenant=tenant,
+                    kind="contribution.created",
+                    payload={"id": row.id, "kind": row.kind, "station": row.station},
+                )
+            )
+            return contribution_row(row)
+
+    @app.get("/api/contributions")
+    def contributions(
+        tenant: Tenant, status: Literal["pendente", "aprovada", "recusada", "tratada", ""] = ""
+    ):
+        with sessions() as session:
+            query = select(Contribution).where(Contribution.tenant == tenant)
+            if status:
+                query = query.where(Contribution.status == status)
+            return [
+                contribution_row(c)
+                for c in session.scalars(query.order_by(Contribution.created_at.desc()))
+            ]
+
+    @app.post("/api/contributions/{contribution_id}/review")
+    def review(contribution_id: str, data: Review, tenant: Tenant):
+        allowed = {"dica": {"aprovar", "recusar"}, "ocorrencia": {"tratar"}}
+        with sessions.begin() as session:
+            row = session.get(Contribution, contribution_id)
+            if not row or row.tenant != tenant:
+                raise HTTPException(404, "Contribuição não encontrada")
+            if row.status != "pendente":
+                raise HTTPException(409, "Essa contribuição já foi revisada")
+            if data.decision not in allowed[row.kind]:
+                raise HTTPException(422, "Decisão não vale para esse tipo de contribuição")
+            row.status = {"aprovar": "aprovada", "recusar": "recusada", "tratar": "tratada"}[
+                data.decision
+            ]
+            row.reviewer, row.note, row.reviewed_at = data.reviewer, data.note, now()
+            station, body = row.station, row.text
+            session.add(
+                Audit(
+                    tenant=tenant,
+                    kind="contribution.reviewed",
+                    payload={"id": row.id, "status": row.status},
+                )
+            )
+        if data.decision == "aprovar":
+            # An approved tip becomes searchable knowledge, labelled as an operator tip
+            # and never mixed up with the controlled POP.
+            first = re.split(r"(?<=[.:!?])\s", body, maxsplit=1)[0]
+            title = f"Dica de operador: {first[:80].rstrip('.:')}"
+            text_body = (
+                f"---\ncodigo: DICA-{contribution_id[:6].upper()}\ntitulo: {title}\n"
+                f"estacao: {station}\ntipo: dica\nrevisao: 1\naprovado_por: {data.reviewer}\n"
+                f"vigencia: {now().date().isoformat()}\norigem: operador\n---\n"
+                f"# {title}\n\n## Dica do operador\n{body}\n"
+            )
+            saved = save_document(
+                DocumentInput(
+                    source=f"dicas/{contribution_id[:8]}", title=title, content=text_body
+                ),
+                tenant,
+            )
+            with sessions.begin() as session:
+                session.get(Contribution, contribution_id).document_id = saved["id"]
+        with sessions() as session:
+            return contribution_row(session.get(Contribution, contribution_id))
+
+    @app.get("/api/insights")
+    def insights(tenant: Tenant, days: int = 7):
+        days = max(1, min(days, 90))
+        since = now() - timedelta(days=days)
+        line_data = content()["line"]
+        with sessions() as session:
+            queries = list(
+                session.scalars(
+                    select(QueryLog).where(QueryLog.tenant == tenant, QueryLog.created_at >= since)
+                )
+            )
+            docs = {
+                d.id: d for d in session.scalars(select(Document).where(Document.tenant == tenant))
+            }
+            contribs = list(
+                session.scalars(select(Contribution).where(Contribution.tenant == tenant))
+            )
+        abstained = [q for q in queries if q.abstained]
+        by_day = defaultdict(lambda: {"total": 0, "abstained": 0})
+        for q in queries:
+            day = by_day[q.created_at.date().isoformat()]
+            day["total"] += 1
+            day["abstained"] += q.abstained
+        top = Counter(q.document_id for q in queries if q.document_id)
+        gaps = defaultdict(lambda: {"count": 0, "question": "", "station": ""})
+        for q in sorted(abstained, key=lambda q: q.created_at):
+            gap = gaps[fold_question(q.question)]
+            gap.update(count=gap["count"] + 1, question=q.question, station=q.station)
+        stations = []
+        for s in [*line_data["estacoes"], line_data["geral"]]:
+            asked = [q for q in queries if q.station == s["id"]]
+            stations.append(
+                {
+                    "id": s["id"],
+                    "name": s["nome"],
+                    "questions": len(asked),
+                    "gaps": sum(q.abstained for q in asked),
+                    "occurrences": sum(
+                        c.kind == "ocorrencia" and c.station == s["id"] for c in contribs
+                    ),
+                }
+            )
+        return {
+            "days": days,
+            "questions": len(queries),
+            "answered": len(queries) - len(abstained),
+            "abstained": len(abstained),
+            "emergencies": sum(bool(q.emergency) for q in queries),
+            "simulated": sum(q.simulated for q in queries),
+            "by_day": [{"date": d, **v} for d, v in sorted(by_day.items())],
+            "top_pops": [
+                {
+                    "document_id": doc_id,
+                    "code": (docs[doc_id].meta or {}).get("codigo", ""),
+                    "title": docs[doc_id].title,
+                    "count": count,
+                }
+                for doc_id, count in top.most_common(5)
+                if doc_id in docs
+            ],
+            "gaps": sorted(gaps.values(), key=lambda g: -g["count"])[:8],
+            "stations": stations,
+            "contributions": dict(Counter(c.status for c in contribs)),
+        }
 
     @app.get("/api/overview")
     def overview(tenant: Tenant):
@@ -272,30 +627,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/evaluations")
     def evaluate(tenant: Tenant, suite: Literal["demo"] = "demo"):
-        cases = [
-            ("Atraso dos consumidores Kafka número de partições", "runbooks/kafka-consumer-lag"),
-            ("Rollback implantação taxa de erros API", "runbooks/api-rollback"),
-            ("RAG respostas trechos documentos", "runbooks/rag-quality"),
-            ("Quem venceu o campeonato intergaláctico de xadrez?", None),
-        ]
+        data = json.loads(EVAL_PATH.read_text(encoding="utf-8"))
         with sessions.begin() as session:
             results = []
-            for question, expected in cases:
-                found = retrieve(session, tenant, question, settings)
-                passed = (
-                    (found[0]["source"] == expected)
-                    if found and expected
-                    else not found and expected is None
-                )
+            for case in data["cases"]:
+                found = run_question(session, tenant, case["question"], case.get("station", ""))
+                first = found["sources"][0]["source"] if found["sources"] else None
+                emergency = (found["emergency"] or {}).get("id")
+                # Emergency cases check the card only: the POP shown comes from the card.
+                source_ok = "expected_source" not in case or first == case["expected_source"]
+                passed = source_ok and emergency == case.get("expected_emergency")
                 results.append(
-                    {"question": question, "expected_source": expected, "passed": passed}
+                    {
+                        "id": case["id"],
+                        "question": case["question"],
+                        "expected_source": case.get("expected_source"),
+                        "found_source": first,
+                        "expected_emergency": case.get("expected_emergency"),
+                        "found_emergency": emergency,
+                        "passed": passed,
+                    }
                 )
             report = {
-                "suite": suite,
+                "suite": data["name"],
                 "passed": sum(r["passed"] for r in results),
                 "total": len(results),
                 "cases": results,
-                "scope": "busca de fontes e identificação de perguntas sem informação disponível",
+                "scope": "fonte certa no primeiro trecho, abstenção e cartão de emergência",
             }
             session.add(Audit(tenant=tenant, kind="evaluation.completed", payload=report))
             return report
