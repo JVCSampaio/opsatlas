@@ -20,7 +20,15 @@ O chat usa `/chat/completions` com saída JSON. São esperados os campos `answer
 
 Os embeddings usam `/embeddings`. A aplicação verifica índices do lote, quantidade de vetores, dimensões e valores finitos. A chave do provedor deve ficar no ambiente, fora do repositório.
 
-Sem modelo de embeddings, `lexical-hash-v2` usa características de palavras e ignora palavras funcionais, como artigos e preposições. A busca exige palavras em comum para evitar resultados causados apenas por colisões do hash ou por termos como "da" e "the".
+Sem modelo de embeddings, `lexical-hash-v3` usa características de palavras, ignora palavras funcionais (artigos, preposições) e reduz plurais. A busca exige evidência: a parte da pergunta que casou, ponderada pela raridade das palavras, precisa passar de 35%, e a palavra mais informativa da pergunta, se não existir em nenhum documento, não pode pesar mais que tudo o que casou. Isso evita resultados por colisão do hash, por "da" e "the" ou por palavras comuns como "horário".
+
+O glossário da linha (`content/<linha>/glossario.json`) liga termos do chão de fábrica aos termos dos POPs. Ele vale para a busca lexical; com embeddings, o modelo cuida dos sinônimos.
+
+| Perfil | Mudança |
+| --- | --- |
+| `lexical-hash-v1` | Versão inicial |
+| `lexical-hash-v2` | Lista de palavras funcionais do português |
+| `lexical-hash-v3` | Um trecho por seção do POP, título, estação e sintoma como evidência, plural reduzido |
 
 ## Reindexação
 

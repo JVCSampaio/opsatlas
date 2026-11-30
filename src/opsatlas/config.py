@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     mongo_url: str = ""
     otlp_endpoint: str = ""
     max_context_chars: int = Field(default=6000, ge=500, le=32000)
+    # Folder with linha.json, emergencias.json and pops/*.md. Empty: the bundled demo line.
+    content_dir: str = ""
 
 
 @lru_cache

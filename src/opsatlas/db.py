@@ -28,6 +28,9 @@ class Document(Base):
     revision: Mapped[int] = mapped_column(Integer, default=1)
     indexed_revision: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(24), default="queued")
+    # POP front matter (código, estação, tipo, revisão controlada, aprovador). Empty for
+    # plain documents.
+    meta: Mapped[dict] = mapped_column(JSON, default=dict)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -37,6 +40,7 @@ class Chunk(Base):
     document_id: Mapped[str] = mapped_column(String(36), index=True)
     tenant: Mapped[str] = mapped_column(String(64), index=True)
     revision: Mapped[int] = mapped_column(Integer)
+    section: Mapped[str] = mapped_column(String(120), default="")
     text: Mapped[str] = mapped_column(Text)
     vector: Mapped[list] = mapped_column(JSON)
     embedding_profile: Mapped[str] = mapped_column(String(200))
@@ -57,6 +61,40 @@ class Audit(Base):
     kind: Mapped[str] = mapped_column(String(40))
     payload: Mapped[dict] = mapped_column(JSON)
     exported: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Contribution(Base):
+    """What an operator sends from the line. A tip only becomes knowledge after review."""
+
+    __tablename__ = "contributions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant: Mapped[str] = mapped_column(String(64), index=True)
+    kind: Mapped[str] = mapped_column(String(20))  # dica | ocorrencia
+    station: Mapped[str] = mapped_column(String(40))
+    text: Mapped[str] = mapped_column(Text)
+    author: Mapped[str] = mapped_column(String(80), default="")
+    status: Mapped[str] = mapped_column(String(20), default="pendente")
+    reviewer: Mapped[str] = mapped_column(String(80), default="")
+    note: Mapped[str] = mapped_column(Text, default="")
+    document_id: Mapped[str] = mapped_column(String(36), default="")
+    simulated: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class QueryLog(Base):
+    """Questions asked on the line, kept to find POP gaps. No operator identity."""
+
+    __tablename__ = "queries"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant: Mapped[str] = mapped_column(String(64), index=True)
+    question: Mapped[str] = mapped_column(String(300))
+    station: Mapped[str] = mapped_column(String(40), default="")
+    abstained: Mapped[bool] = mapped_column(default=False)
+    emergency: Mapped[str] = mapped_column(String(40), default="")
+    document_id: Mapped[str] = mapped_column(String(36), default="")
+    simulated: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

@@ -2,11 +2,24 @@
 
 ## Fluxo de uma consulta
 
-1. A interface envia a pergunta para a API.
-2. A API busca trechos nos documentos do tenant informado.
-3. O modo extrativo retorna o trecho mais relevante. No modo LLM, os trechos são enviados ao provedor de chat.
-4. A resposta inclui as fontes e as revisões dos documentos.
-5. A operação é registrada na auditoria.
+1. A interface envia a pergunta e a estação selecionada para a API.
+2. A API verifica se a pergunta aciona um cartão de emergência (palavras inteiras, cartões fixos em `content/<linha>/emergencias.json`).
+3. A API busca trechos nos POPs do tenant, com prioridade para a estação.
+4. O modo extrativo retorna o trecho mais relevante e o POP estruturado (passos, atenção, se não resolver, EPI, revisão, aprovador). No modo LLM, os trechos são enviados ao provedor de chat. Com cartão de emergência, o POP retornado é o que o cartão indica.
+5. A pergunta é gravada em `queries` sem identificar quem perguntou, com a estação, o POP mostrado e se houve resposta. É a fonte do painel de lacunas.
+6. A operação é registrada na auditoria.
+
+## Conteúdo de uma linha
+
+`content/<linha>/` tem `linha.json` (estações, perguntas comuns), `emergencias.json`, `glossario.json` e `pops/*.md`. O botão de exemplos e a primeira visita carregam esses POPs pelo mesmo caminho de um documento enviado pela API, com revisão, outbox e indexação. Trocar a linha é trocar a pasta (`OPSATLAS_CONTENT_DIR`).
+
+## Contribuições
+
+O operador registra `dica` ou `ocorrencia` em `contributions`. Uma dica aprovada vira um documento `dicas/<id>` com tipo `dica`, origem `operador` e o nome de quem aprovou; só então entra na busca. Recusa e aprovação exigem nome e ficam na auditoria. Ocorrência é marcada como tratada.
+
+## Demonstração estática
+
+`scripts/export_demo.py` sobe a API num SQLite temporário, carrega a linha e exporta POPs estruturados, trechos com os vetores calculados pela API, a semana simulada e as constantes da busca para `web/public/demo/data.json`. O build `pages` do Angular troca o backend HTTP por um que roda a mesma busca em TypeScript (`web/src/app/engine.ts`) e guarda o que a pessoa faz no `localStorage`. Um teste de navegador compara as duas buscas no conjunto de avaliação.
 
 O contexto do modelo é limitado a quatro trechos e 6.000 caracteres. Sem trechos relevantes, a API não chama o modelo.
 

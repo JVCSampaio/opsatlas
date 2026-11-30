@@ -1,0 +1,22 @@
+{
+  "name": "pops-linha-2-holdout-v1",
+  "description": "Escrito em 30/11/2026, depois de calibrar o limite de evidência em retrieval.json. Nunca usado para ajustar a busca: o resultado é medido e publicado como sair.",
+  "cases": [
+    {"id": "h-batida-quente", "question": "a batida saiu com 31 graus", "station": "masseira", "expected_source": "pops/POP-MAS-001"},
+    {"id": "h-farinha-absorcao", "question": "acho que o lote de farinha está diferente, a massa não forma rede", "expected_source": "pops/POP-MAS-002"},
+    {"id": "h-pecas-leves", "question": "as peças estão saindo leves", "station": "divisora", "expected_source": "pops/POP-DIV-001"},
+    {"id": "h-polvilhamento", "question": "está caindo farinha demais no polvilhamento", "expected_source": "pops/POP-MOD-001"},
+    {"id": "h-porta-camara", "question": "a porta da estufa de fermentação não fecha direito", "expected_source": "pops/POP-FER-001"},
+    {"id": "h-lateral-clara", "question": "lateral do pão clara e topo escuro", "expected_source": "pops/POP-FOR-001"},
+    {"id": "h-alarme-forno", "question": "apareceu um alarme no painel do forno e a esteira não anda", "expected_source": "pops/POP-FOR-002"},
+    {"id": "h-ventilador", "question": "ventilador da espiral desligado", "expected_source": "pops/POP-RES-001"},
+    {"id": "h-tensao-lamina", "question": "qual a tensão certa das lâminas?", "expected_source": "pops/POP-FAT-002"},
+    {"id": "h-corpo-prova", "question": "de quanto em quanto tempo testo o detector?", "expected_source": "pops/POP-EMB-001"},
+    {"id": "h-lote-errado", "question": "o lote impresso está errado", "expected_source": "pops/POP-EMB-003"},
+    {"id": "h-sanitizante", "question": "quanto tempo o sanitizante fica na superfície?", "expected_source": "pops/POP-GER-003"},
+    {"id": "h-fora-uniforme", "question": "onde pego uniforme novo?", "expected_source": null},
+    {"id": "h-fora-estacionamento", "question": "o estacionamento fecha que horas?", "expected_source": null},
+    {"id": "h-emg-desmaio", "question": "um operador desmaiou na embalagem", "expected_emergency": "ferido"},
+    {"id": "h-emg-luz", "question": "faltou luz na fábrica inteira", "expected_emergency": "energia"}
+  ]
+}

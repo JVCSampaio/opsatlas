@@ -1,5 +1,19 @@
 # Validação
 
+## Assistente de POPs (30/11/2026)
+
+| Verificação | Resultado |
+| --- | --- |
+| Python | 48 testes; cobertura local de 92%; Ruff aprovado |
+| Busca | 30 de 30 na calibração; 18 de 18 no holdout v2 (ver README) |
+| Navegador | 7 testes: jornada do operador, aprovação de dica, painel, larguras de 800 e 390 px, paridade da demo estática |
+| Interface | `visant-killer` sem achados de token, tique de IA, ruído ou traço sem motivo; sem rolagem lateral em 390, 800 e 1280 px |
+| Pages | Build `pages` servido em `/opsatlas/` com fontes locais e sem requisição falhando |
+
+Não medido nesta rodada: Docker Compose, Airflow e Kubernetes rodam na CI do GitHub; o reconhecimento de voz não foi testado num tablet de fábrica.
+
+## Versão inicial
+
 A versão inicial foi testada em 13/10/2026. A [CI da revisão a97f307](https://github.com/JVCSampaio/opsatlas/actions/runs/38473866500) passou nos quatro jobs.
 
 | Verificação | Resultado da versão inicial |

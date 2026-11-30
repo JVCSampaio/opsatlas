@@ -1,0 +1,24 @@
+{
+  "name": "pops-linha-2-holdout-v2",
+  "description": "Escrito em 30/11/2026, depois do plural, do glossário e do contexto de sintoma, que foram desenhados vendo as falhas do holdout v1. Este conjunto não foi visto por nenhuma dessas mudanças e é medido uma vez.",
+  "cases": [
+    {"id": "v2-gelo", "question": "quanto gelo coloco na batida?", "expected_source": "pops/POP-MAS-001"},
+    {"id": "v2-sal", "question": "esqueceram o sal da massa", "expected_source": "pops/POP-MAS-002"},
+    {"id": "v2-balanca", "question": "a balança de checagem está marcando peso alto", "expected_source": "pops/POP-DIV-001"},
+    {"id": "v2-oleo-divisora", "question": "que óleo uso para lubrificar a divisora?", "expected_source": "pops/POP-DIV-001"},
+    {"id": "v2-rolos-abertura", "question": "qual a abertura dos rolos laminadores?", "expected_source": "pops/POP-MOD-001"},
+    {"id": "v2-umidificador", "question": "o reservatório do umidificador secou", "expected_source": "pops/POP-FER-001"},
+    {"id": "v2-cartela", "question": "onde fica a cartela de cor do produto?", "expected_source": "pops/POP-FOR-001"},
+    {"id": "v2-queimador", "question": "uma zona do forno não esquenta", "expected_source": "pops/POP-FOR-003"},
+    {"id": "v2-vapor-pacote", "question": "está formando vapor dentro do saco", "expected_source": "pops/POP-RES-001"},
+    {"id": "v2-guia", "question": "pão entrando torto nas guias", "expected_source": "pops/POP-FAT-001"},
+    {"id": "v2-inox", "question": "o corpo de prova de inox não foi rejeitado", "expected_source": "pops/POP-EMB-001"},
+    {"id": "v2-caixa-rejeito", "question": "posso abrir o pacote que caiu na caixa de rejeito?", "expected_source": "pops/POP-EMB-002"},
+    {"id": "v2-ordem-producao", "question": "posso mudar a ordem de produção do dia?", "expected_source": "pops/POP-GER-002"},
+    {"id": "v2-jato", "question": "pode lavar o motor com jato de água?", "expected_source": "pops/POP-GER-003"},
+    {"id": "v2-fora-vale", "question": "quando cai o vale alimentação?", "expected_source": null},
+    {"id": "v2-fora-cracha", "question": "perdi meu crachá, o que faço?", "expected_source": null},
+    {"id": "v2-emg-curto", "question": "saiu faísca do painel da fatiadora", "expected_emergency": "choque"},
+    {"id": "v2-emg-sangue", "question": "o rapaz cortou o dedo e está sangrando", "expected_emergency": "ferido"}
+  ]
+}
