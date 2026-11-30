@@ -4,14 +4,85 @@
   "produto": "Pão de forma",
   "aviso": "Linha, POPs e valores fictícios, escritos para demonstração. Substitua pelos documentos controlados da sua unidade.",
   "estacoes": [
-    {"id": "masseira", "nome": "Masseira", "perguntas": ["A massa saiu quente demais", "Massa mole e grudando"]},
-    {"id": "divisora", "nome": "Divisora", "perguntas": ["Peso das porções fora da tolerância"]},
-    {"id": "modeladora", "nome": "Modeladora", "perguntas": ["A massa está rasgando na modeladora"]},
-    {"id": "fermentacao", "nome": "Fermentação", "perguntas": ["Câmara de fermentação fora da temperatura"]},
-    {"id": "forno", "nome": "Forno", "perguntas": ["Pão saindo claro demais", "A esteira do forno parou", "Como ligar o forno no início do turno"]},
-    {"id": "resfriamento", "nome": "Resfriamento", "perguntas": ["Pão chegando quente na fatiadora"]},
-    {"id": "fatiadora", "nome": "Fatiadora", "perguntas": ["Fatias amassadas ou tortas", "Como trocar as lâminas"]},
-    {"id": "embalagem", "nome": "Embalagem", "perguntas": ["Teste do detector de metais", "O detector de metais rejeitou um pacote", "Validade ilegível no pacote"]}
+    {
+      "id": "masseira",
+      "nome": "Masseira",
+      "local": "na masseira",
+      "perguntas": [
+        "A massa saiu quente demais",
+        "Massa mole e grudando"
+      ]
+    },
+    {
+      "id": "divisora",
+      "nome": "Divisora",
+      "local": "na divisora",
+      "perguntas": [
+        "Peso das porções fora da tolerância"
+      ]
+    },
+    {
+      "id": "modeladora",
+      "nome": "Modeladora",
+      "local": "na modeladora",
+      "perguntas": [
+        "A massa está rasgando na modeladora"
+      ]
+    },
+    {
+      "id": "fermentacao",
+      "nome": "Fermentação",
+      "local": "na fermentação",
+      "perguntas": [
+        "Câmara de fermentação fora da temperatura"
+      ]
+    },
+    {
+      "id": "forno",
+      "nome": "Forno",
+      "local": "no forno",
+      "perguntas": [
+        "Pão saindo claro demais",
+        "A esteira do forno parou",
+        "Como ligar o forno no início do turno"
+      ]
+    },
+    {
+      "id": "resfriamento",
+      "nome": "Resfriamento",
+      "local": "no resfriamento",
+      "perguntas": [
+        "Pão chegando quente na fatiadora"
+      ]
+    },
+    {
+      "id": "fatiadora",
+      "nome": "Fatiadora",
+      "local": "na fatiadora",
+      "perguntas": [
+        "Fatias amassadas ou tortas",
+        "Como trocar as lâminas"
+      ]
+    },
+    {
+      "id": "embalagem",
+      "nome": "Embalagem",
+      "local": "na embalagem",
+      "perguntas": [
+        "Teste do detector de metais",
+        "O detector de metais rejeitou um pacote",
+        "Validade ilegível no pacote"
+      ]
+    }
   ],
-  "geral": {"id": "geral", "nome": "Toda a linha", "perguntas": ["Como bloquear a máquina para manutenção", "Troca de produto com alergênico", "Limpeza no fim do turno"]}
+  "geral": {
+    "id": "geral",
+    "nome": "Toda a linha",
+    "local": "na linha",
+    "perguntas": [
+      "Como bloquear a máquina para manutenção",
+      "Troca de produto com alergênico",
+      "Limpeza no fim do turno"
+    ]
+  }
 }

@@ -50,6 +50,9 @@ def test_emergency_card_is_fixed_and_names_its_pop(client):
     assert body["emergency"]["passos"][0] == "Aperte a parada de emergência da máquina."
     # The search ranks a dough POP first ("mão", "divisora"); the screen shows the card's POP.
     assert body["pop"]["code"] == "POP-GER-001"
+    assert body["related"] == []  # no "also see: soft dough" under an injury card
+    gaps = client.get("/api/insights").json()["gaps"]
+    assert not any("prensou" in g["question"] for g in gaps)  # the card answered it
 
 
 @pytest.mark.parametrize(

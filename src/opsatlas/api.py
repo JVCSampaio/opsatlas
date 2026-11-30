@@ -305,7 +305,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ("Como trocar a bobina de filme da embaladora?", "embalagem"),
         ]
         # Questions without a POP repeat more, as they would on a real line.
-        weights = [1 + 3 * (i >= len(cases)) for i in range(len(pool))]
+        weights = [1 + (i >= len(cases)) for i in range(len(pool))]
         start = now() - timedelta(days=7)
         with sessions() as session:
             outcome = {key: run_question(session, tenant, *key) for key in set(pool)}
@@ -318,7 +318,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     tenant=tenant,
                     question=key[0][:300],
                     station=key[1],
-                    abstained=not result["sources"],
+                    # "No POP" means the person got no procedure: a card counts as one.
+                    abstained=not result["sources"] and not result["emergency"],
                     emergency=(result["emergency"] or {}).get("id", ""),
                     document_id=result["sources"][0]["document_id"] if result["sources"] else "",
                     simulated=True,
@@ -406,7 +407,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 502, "O provedor LLM falhou ou retornou fontes inválidas"
             ) from error
         result["pop"] = card if found["emergency"] or not result["abstained"] else None
-        result["related"] = [] if result["abstained"] else related[:2]
+        # Under an emergency card, other POPs are noise: the card names its own.
+        result["related"] = [] if result["abstained"] or found["emergency"] else related[:2]
         result["emergency"] = found["emergency"]
         result["latency_ms"] = round((time.perf_counter() - started) * 1000, 2)
         emergency_id = (found["emergency"] or {}).get("id", "")
@@ -416,7 +418,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     tenant=tenant,
                     question=data.question[:300],
                     station=data.station,
-                    abstained=result["abstained"],
+                    abstained=result["pop"] is None,
                     emergency=emergency_id,
                     document_id=result["pop"]["document_id"] if result["pop"] else "",
                 )
@@ -559,10 +561,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         gaps = defaultdict(lambda: {"count": 0, "question": "", "station": ""})
         for q in sorted(abstained, key=lambda q: q.created_at):
             gap = gaps[fold_question(q.question)]
-            gap.update(count=gap["count"] + 1, question=q.question, station=q.station)
+            gap.update(count=gap["count"] + 1, question=q.question, station=q.station or "geral")
         stations = []
         for s in [*line_data["estacoes"], line_data["geral"]]:
-            asked = [q for q in queries if q.station == s["id"]]
+            # A question asked with no station selected belongs to the whole line.
+            asked = [q for q in queries if (q.station or "geral") == s["id"]]
             stations.append(
                 {
                     "id": s["id"],
